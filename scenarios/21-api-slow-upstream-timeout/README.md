@@ -2,7 +2,7 @@
 
 *504 Gateway Timeout means nginx gave up waiting on the upstream. Tell a slow upstream, an unreachable one and a too-low timeout apart, with real logs.*
 
-Runbook for lab scenario `21-api-slow-upstream-timeout`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-504-gateway-timeout-nginx-kubernetes. Written from the lab runs in this repository; updated 2026-10-29.
+Runbook for lab scenario `21-api-slow-upstream-timeout`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-504-gateway-timeout-nginx-kubernetes. Written from the lab runs in this repository; updated 2026-12-02.
 
 ## Reproduce it
 
@@ -135,7 +135,7 @@ real	1m 0.02s
 
 One minute is nginx's default `proxy_read_timeout`; the frontend config sets only `proxy_connect_timeout 2s`. If you count only 504s you undercount this incident badly: the 499s are the same failure seen by impatient clients.
 
-Look-alikes: a 504 whose body footer is not nginx came from a hop in front of it (check that hop's timeout and logs). A 502 with `Connection refused` is a Service with no endpoints or a wrong port ([Service has no endpoints](https://www.aurorasre.ai/runbooks/fix-service-no-endpoints-kubernetes), [targetPort mismatch](https://www.aurorasre.ai/runbooks/fix-service-targetport-mismatch-kubernetes)). A 503 from the api itself (`backend unavailable` in the lab app) is the application answering, quickly, with an error.
+Look-alikes: a 504 whose body footer is not nginx came from a hop in front of it (check that hop's timeout and logs). A 502 with `Connection refused` is a Service with no endpoints or a wrong port ([Service has no endpoints](https://www.aurorasre.ai/runbooks/fix-service-no-endpoints-kubernetes), [targetPort mismatch](https://www.aurorasre.ai/runbooks/fix-service-targetport-mismatch-kubernetes)). A 503 from the api itself (`backend unavailable` in the lab app) is the application answering, quickly, with an error. [Which layer sent a 503](https://www.aurorasre.ai/runbooks/fix-503-service-temporarily-unavailable-nginx-kubernetes) shows how to tell.
 
 ## How much is affected, and since when?
 
@@ -274,7 +274,7 @@ That is the same slowness seen by the kubelet. A Go HTTP client, which the kubel
 Readiness probe failed: Get "http://10.244.1.22:8080/items": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
 ```
 
-The pod was still `0/1` after 40 seconds. We ran this on one extra Deployment only. Had every api pod used that probe, the Service would have lost its endpoints and the 504s would have turned into fast 502s with `Connection refused` (what the frontend logs in this lab while the api has no ready pods, for example during the selftest's startup), pointing the investigation at the Service layer instead of the dependency. A probe that checks a dependency moves the symptom; keep readiness on a path the pod itself controls.
+The pod was still `0/1` after 40 seconds. We ran this on one extra Deployment only. Had every api pod used that probe, the Service would have lost its endpoints and the 504s would have turned into fast 502s with `Connection refused` (what the frontend logs in this lab while the api has no ready pods, for example during the selftest's startup), pointing the investigation at the Service layer instead of the dependency. A probe that checks a dependency moves the symptom; keep readiness on a path the pod itself controls. Which caller's deadline fired, and how to tell, is in [context deadline exceeded](https://www.aurorasre.ai/runbooks/fix-context-deadline-exceeded-kubernetes).
 
 ## How do you fix a 504 Gateway Timeout?
 

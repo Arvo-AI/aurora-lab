@@ -2,7 +2,7 @@
 
 *OOMKilled means the kernel killed a container at its memory limit. Five causes reproduced on Kubernetes 1.37, plus the exit 137s that are not OOM.*
 
-Runbook for lab scenario `01-worker-oom`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes. Written from the lab runs in this repository; updated 2026-10-29.
+Runbook for lab scenario `01-worker-oom`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes. Written from the lab runs in this repository; updated 2026-12-02.
 
 ## Reproduce it
 
@@ -45,7 +45,7 @@ Three details matter more than the definition:
 
 ## Is exit code 137 always OOMKilled?
 
-No. 137 means the process died from SIGKILL. The kernel OOM killer sends SIGKILL, and so does the kubelet when a container does not stop within its grace period. We produced three different 137s on the same cluster on 2026-10-29. The `reason` field and the events tell them apart.
+No. 137 means the process died from SIGKILL. The kernel OOM killer sends SIGKILL, and so does the kubelet when a container does not stop within its grace period. We produced three different 137s on the same cluster on 2026-10-29. The `reason` field and the events tell them apart. All the ways to get a 137, and how to tell them apart, are in [exit code 137](https://www.aurorasre.ai/runbooks/fix-exit-code-137-kubernetes).
 
 **1. An OOM kill.** A container that holds 150 MiB under a 128Mi limit (`steady` in the [manifests](https://github.com/Arvo-AI/aurora-lab/tree/main/runs/search-2026-10-29/fix-oomkilled-kubernetes)):
 
@@ -358,6 +358,8 @@ A spike and a [leak](https://www.aurorasre.ai/runbooks/fix-memory-leak-oomkilled
 
 ## Docker exit code 137
 
+For 137 with `OOMKilled` false, see [exit code 137](https://www.aurorasre.ai/runbooks/fix-exit-code-137-kubernetes).
+
 The same kernel kill happens under `docker run --memory`, and Docker records it in the container state:
 
 ```shell
@@ -465,7 +467,7 @@ Aurora receives the alert and investigates with read-only `kubectl` behind an al
 - **GitHub:** [github.com/Arvo-AI/aurora](https://github.com/Arvo-AI/aurora)
 - **Book a demo:** [cal.com/arvo-ai/demo](https://cal.com/arvo-ai/demo)
 
-Related: [OOMKilled from a slow memory leak](https://www.aurorasre.ai/runbooks/fix-memory-leak-oomkilled-kubernetes), [sidecar container OOMKilled](https://www.aurorasre.ai/runbooks/fix-sidecar-container-oomkilled-kubernetes), [liveness probe failed](https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes), [Pending with FailedScheduling](https://www.aurorasre.ai/runbooks/fix-pod-pending-failedscheduling-kubernetes), [paste your kubectl output into the pod diagnoser](https://www.aurorasre.ai/diagnose), and the [root cause analysis guide for SREs](https://www.aurorasre.ai/blog/root-cause-analysis-complete-guide-sres).
+Related: [a Java pod OOMKilled below its limit](https://www.aurorasre.ai/blog/java-pod-oomkilled-below-memory-limit), [HeapDumpOnOutOfMemoryError writing no file](https://www.aurorasre.ai/blog/heapdumponoutofmemoryerror-kubernetes-no-file), [seeing what used the memory](https://www.aurorasre.ai/blog/lastwords-oomkilled-evidence-kubernetes), [OOMKilled from a slow memory leak](https://www.aurorasre.ai/runbooks/fix-memory-leak-oomkilled-kubernetes), [sidecar container OOMKilled](https://www.aurorasre.ai/runbooks/fix-sidecar-container-oomkilled-kubernetes), [liveness probe failed](https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes), [Pending with FailedScheduling](https://www.aurorasre.ai/runbooks/fix-pod-pending-failedscheduling-kubernetes), [paste your kubectl output into the pod diagnoser](https://www.aurorasre.ai/diagnose), and the [root cause analysis guide for SREs](https://www.aurorasre.ai/blog/root-cause-analysis-complete-guide-sres).
 
 ## Sources and verification
 

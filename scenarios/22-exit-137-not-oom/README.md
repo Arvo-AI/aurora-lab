@@ -2,23 +2,22 @@
 
 *Exit code 137 means SIGKILL, and it is not always out of memory. Six causes reproduced on Kubernetes 1.37 and Docker, told apart from real output.*
 
-Runbook for lab scenario `22-exit-137-not-oom`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-exit-code-137-kubernetes. Written from the lab runs in this repository; updated 2026-11-05.
+Runbook for lab scenario `22-exit-137-not-oom`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-exit-code-137-kubernetes. Written from the lab runs in this repository; updated 2026-12-02.
 
 ## Reproduce it
 
 ```
 ./lab.sh up
 ./lab.sh break 22-exit-137-not-oom
-OUT=/tmp/out scenarios/22-exit-137-not-oom/repro.sh
 ```
-`break.sh` injects the graded fault: a liveness probe that can never pass on a worker that cannot stop on SIGTERM. `repro.sh` then runs every other case on the page (it needs docker, sudo and kind node names, and turns swap off, so run it on a throwaway machine such as the Repro workflow). `scenario.yaml` holds the ground truth and the grading criteria.
+Then investigate with any tool you like; `scenario.yaml` holds the ground truth and the grading criteria.
 
 | Applies to | Any process that exits 137: Kubernetes containers (`Exit Code: 137`), Docker and Compose containers, `docker build` steps, and plain Linux shells and services |
 |---|---|
 | Verified on | Kubernetes server v1.37.0 (kindest/node:v1.37.0), kind v0.33.0, kubectl client v1.37.2, containerd v2.3.4, Docker Engine 28.0.4, cgroup v2, kernel 7.0.0-1017-azure on a GitHub Actions Ubuntu runner, python:3.12-alpine, busybox:1.37, 2026-11-05 |
 | Lab folder | [scenarios/22-exit-137-not-oom](https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/22-exit-137-not-oom), captured output in [runs/search-2026-11-05/22-exit-137-not-oom](https://github.com/Arvo-AI/aurora-lab/tree/main/runs/search-2026-11-05/22-exit-137-not-oom) |
 
-**Exit code 137 means the process was killed by SIGKILL: 128 plus signal number 9. It does not by itself mean the process ran out of memory, because the kernel OOM killer, the kubelet at the end of a grace period, `docker stop`, `docker kill` and a plain `kill -9` all produce it. In Kubernetes, read `lastState.terminated.reason`: `OOMKilled` means the kernel OOM killer, and `Error` with 137 means something else ended the container, such as a process that did not stop on SIGTERM before `terminationGracePeriodSeconds` ran out. In Docker, read `State.OOMKilled` in `docker inspect`.** Raise a memory limit only after that field says memory. For OOM causes and fixes, go to [OOMKilled](/runbooks/fix-oomkilled-kubernetes); this page covers telling the 137s apart.
+**Exit code 137 means the process was killed by SIGKILL: 128 plus signal number 9. It does not by itself mean the process ran out of memory, because the kernel OOM killer, the kubelet at the end of a grace period, `docker stop`, `docker kill` and a plain `kill -9` all produce it. In Kubernetes, read `lastState.terminated.reason`: `OOMKilled` means the kernel OOM killer, and `Error` with 137 usually means something else ended the container, such as a process that did not stop on SIGTERM before `terminationGracePeriodSeconds` ran out. In Docker, read `State.OOMKilled` in `docker inspect`.** Raise a memory limit only after that field says memory. For OOM causes and fixes, go to [OOMKilled](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes); this page covers telling the 137s apart.
 
 ```shell
 kubectl get pod <pod> -o jsonpath='{range .status.containerStatuses[*]}{.name}{"\t"}{.lastState.terminated.reason}{"\t"}{.lastState.terminated.exitCode}{"\n"}{end}'
@@ -28,12 +27,12 @@ kubectl get pod <pod> -o jsonpath='{range .status.containerStatuses[*]}{.name}{"
 
 | Signal | Likely cause | Confirm with | Fix |
 |---|---|---|---|
-| `Reason: OOMKilled`, a memory limit is set | Container went over its limit | `oom` above 0 in the pod's `memory.events` | [OOMKilled runbook](/runbooks/fix-oomkilled-kubernetes) |
+| `Reason: OOMKilled`, a memory limit is set | Container went over its limit | `oom` above 0 in the pod's `memory.events` | [OOMKilled runbook](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes) |
 | `Reason: OOMKilled`, no limit set, `SystemOOM` event on the Node | The whole node ran out of memory | Kernel log: `Out of memory: Killed process`, `global_oom` | Set memory requests and limits, fix node capacity |
-| `Reason: Error`, `Killing` event says `failed liveness probe` | Probe failed and the process did not stop on SIGTERM | `Unhealthy` and `Killing` events; `Finished` is one grace period after the kill | [Fix the probe](/runbooks/fix-liveness-probe-failed-kubernetes), handle SIGTERM |
+| `Reason: Error`, `Killing` event says `failed liveness probe` | Probe failed and the process did not stop on SIGTERM | `Unhealthy` and `Killing` events; `Finished` is one grace period after the kill | [Fix the probe](https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes), handle SIGTERM |
 | `kubectl delete` or a rollout takes exactly the grace period | Process ignores SIGTERM. Often no handler as PID 1, or a shell that does not forward it | containerd log shows `Kill container` | Handle SIGTERM, or `exec` from the shell |
 | Logs show shutdown started, then stop | Drain takes longer than the grace period, or `preStop` used it up | App log; `FailedPreStopHook` event | Raise `terminationGracePeriodSeconds` to cover it |
-| Pod `Reason: Evicted` | Node-pressure eviction | Pod `Message`, see [OOMKilled](/runbooks/fix-oomkilled-kubernetes) | Set requests near real usage |
+| Pod `Reason: Evicted` | Node-pressure eviction | Pod `Message`, see [OOMKilled](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes) | Set requests near real usage |
 | `Reason: Error`, 137, no `Killing` event, `oom_kill 0` | Something on the node sent SIGKILL, or the program returned 137 itself | Program's wrapper and the node's agents | Find the sender or the wrapper |
 | `Reason: Error`, 137, `oom_kill` above 0 | An OOM kill recorded as `Error` | Pod's `memory.events`, kernel log | Treat as OOM |
 | Docker `"OOMKilled":false`, 137 | `docker kill`, or `docker stop` past its timeout | `docker events`: `kill signal=9` | Handle SIGTERM, or `docker run --init` |
@@ -52,7 +51,7 @@ The number tells you how the process ended. It says nothing about who sent the s
 
 ## Is exit code 137 always out of memory?
 
-No. On one cluster on 2026-11-05 we produced 137 from a container limit, a full node, a failed liveness probe, a `kubectl delete`, a SIGKILL from the node and a program that returned 137 without any signal. Only the first two involved memory. This matrix comes from one run, and it is the reason to check `reason` first:
+No. On one cluster on 2026-11-05 we produced 137 from a container limit, a full node, a failed liveness probe, a `kubectl delete`, a SIGKILL from the node and a program that returned 137 without any signal. Only the first two involved memory. Memory may still be the most common cause in the field; we have no data on that. The check costs one command, and the fixes do not overlap. This matrix comes from one run, and it is the reason to check `reason` first:
 
 | What ended the container | `reason` | Pod events | Pod `memory.events` on the node | containerd log |
 |---|---|---|---|---|
@@ -67,8 +66,8 @@ Our control was a process that handles SIGTERM. It failed the same liveness prob
 
 Three other facts decide which checks are worth running:
 
-- **Kubernetes logs no event for a container OOM kill.** The pod's events showed only `Pulled`, `Created` and `Started`. Absence of an OOM event proves nothing, so read `reason`.
-- **`reason` can be wrong in one direction.** Across three runs we forced 240 pods over their limit: 238 recorded `OOMKilled` and 2 recorded `Error`. That is the race described in [containerd issue #12260](https://github.com/containerd/containerd/issues/12260). A loaded host did worse (3 of 40, on the [OOMKilled page](/runbooks/fix-oomkilled-kubernetes)). We never saw the reverse, `OOMKilled` without a kill.
+- **Our cluster logged no event for a container OOM kill.** The pod's events showed only `Scheduled`, `Pulled`, `Created` and `Started`, and the Node had no `SystemOOM`. Absence of an OOM event proves nothing, so read `reason`.
+- **`reason` can miss an OOM kill.** Across three runs we forced 240 pods over their limit, each allocating 150 MiB under 128Mi with no probe: 238 recorded `OOMKilled` and 2 recorded `Error`, both with exit code 137. Nothing else in those pods could send SIGKILL, and the kernel logged its usual 80 lines in both rounds that held an `Error`. The likely cause is the one in [containerd issue #12260](https://github.com/containerd/containerd/issues/12260), a test flake with the same symptom: a contributor proposed that the exit update can land before the OOM update, and later that systemd removes the cgroup first. That issue was closed as stale with no fix. We kept only the counts for those two pods, so we cannot say which one we hit. Do not read 2 of 240 as a rate; a loaded host gave 3 of 40, on the [OOMKilled page](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes). We saw no case of the reverse, `OOMKilled` without a kill, but we did not check pod by pod.
 - **137 is sometimes just a return value.** Scripts that do `exit $?` pass on a child's status, so the signal may have hit a child, or nothing at all.
 
 ## How do you tell what killed the container?
@@ -87,19 +86,19 @@ worker-6df4dfbb9f-g5d8k	3	Error	137	2026-11-05T22:13:24Z	2026-11-05T22:13:44Z
 **2. Read the events, soon.** Events expire, so a kill from yesterday may have none left. The `shop` worker in [scenario 22](https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/22-exit-137-not-oom), after a release added a liveness probe on a file nothing writes:
 
 ```
-    Last State:     Terminated
-      Reason:       Error
-      Exit Code:    137
-      Started:      Thu, 05 Nov 2026 22:13:24 +0000
-      Finished:     Thu, 05 Nov 2026 22:13:44 +0000
-    Ready:          True
-    Restart Count:  3
-    Limits:
-      memory:  192Mi
+  Last State:     Terminated
+    Reason:       Error
+    Exit Code:    137
+    Started:      Thu, 05 Nov 2026 22:13:24 +0000
+    Finished:     Thu, 05 Nov 2026 22:13:44 +0000
+  Ready:          True
+  Restart Count:  3
+  Limits:
+    memory:  192Mi
 ...
-  Normal   Killing    16s (x3 over 56s)  kubelet            spec.containers{worker}: Container worker failed liveness probe, will be restarted
+Normal   Killing    16s (x3 over 56s)  kubelet            spec.containers{worker}: Container worker failed liveness probe, will be restarted
 ...
-  Warning  Unhealthy  1s (x7 over 61s)   kubelet            spec.containers{worker}: Liveness probe failed:
+Warning  Unhealthy  1s (x7 over 61s)   kubelet            spec.containers{worker}: Liveness probe failed:
 ```
 
 (Trimmed where marked.) `kubectl top` showed the same worker at 3Mi against a 192Mi limit:
@@ -109,7 +108,7 @@ POD                       NAME     CPU(cores)   MEMORY(bytes)
 worker-6df4dfbb9f-g5d8k   worker   11m          3Mi             
 ```
 
-**3. Read `memory.events` on the node, for the pod.** This is the one check that stays correct when `reason` is wrong. It has to be the pod's cgroup. The counter inside the container resets, because the replacement gets a new cgroup. On the same pod, seconds after a real OOM kill:
+**3. Read `memory.events` on the node, for the pod.** The kernel keeps this counter, so it does not depend on the update that can lose `reason`. We have not caught it on an `Error` pod: the tally deleted those pods without reading it. It has to be the pod's cgroup. The counter inside the container resets, because the replacement gets a new cgroup. On the same pod, seconds after a real OOM kill:
 
 ```
 $ kubectl -n exit137 exec oom-limit -- cat /sys/fs/cgroup/memory.events
@@ -142,14 +141,14 @@ find /sys/fs/cgroup -type d -name '*pod<uid_with_underscores>*'
 cat <that path>/memory.events
 ```
 
-The [kernel documentation](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html) defines `oom_kill` as "The number of processes belonging to this cgroup killed by any kind of OOM killer." and `oom_group_kill` as "The number of times a group OOM has occurred." We got `oom_kill 2` for a single process and the kernel log printed its line twice, so count incidents with `oom_group_kill`. The pair also separates a limit from a full node: `oom 1` here, `oom 0` with `oom_kill 2` when the node ran out. A pod with `oom_kill 0` was not killed by the OOM killer, whatever else happened. The pod cgroup goes away with the pod.
+The [kernel documentation](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html) defines `oom_kill` as "The number of processes belonging to this cgroup killed by any kind of OOM killer." and `oom_group_kill` as "The number of times a group OOM has occurred." We got `oom_kill 2` for a single process and the kernel log printed its line twice, so count incidents with `oom_group_kill`. The pair also separates a limit from a full node: `oom 1` here, `oom 0` with `oom_kill 2` when the node ran out. A pod with `oom_kill 0` was not killed by the OOM killer, whatever else happened. Above 0 is weaker: the [kernel docs](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html) say these fields are hierarchical, so the pod file adds up every container and every earlier kill, and a child process or a sidecar counts too. Compare it across restarts. The pod cgroup goes away with the pod.
 
 We read this with `docker exec` on a kind node. On a real node use SSH or `kubectl debug node/<node> -it --profile=sysadmin --image=busybox:1.37`, then `chroot /host`; we did not run that form.
 
 **4. Read the kernel log on the node.**
 
 ```shell
-dmesg -T | grep -E 'oom-kill:|Killed process'
+dmesg | grep -E 'oom-kill:|Killed process'
 ```
 
 A container limit:
@@ -166,7 +165,7 @@ A full node, with a pod that has no limit at all:
 [ 1043.203801] Out of memory: Killed process 50766 (python) total-vm:14347508kB, anon-rss:14331684kB, file-rss:8kB, shmem-rss:0kB, UID:0 pgtables:28112kB oom_score_adj:1000
 ```
 
-(Long lines were cut at the right when captured.) `CONSTRAINT_MEMCG` with `Memory cgroup out of memory` is a limit. `CONSTRAINT_NONE`, `global_oom` and `Out of memory` is the node. In that second case the pod recorded `OOMKilled`, 137 and an empty `resources`, the node still said `MemoryPressure False`, and no pod was evicted, and the pod's last log line was `held 13800 MiB`, 7 seconds after it started. As the [eviction docs](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/) put it, "If the node experiences an out of memory (OOM) event prior to the kubelet being able to reclaim memory, the node depends on the oom_killer to respond." The only Kubernetes object that said so was a `SystemOOM` event on the Node:
+(`oom-kill:` lines are cut at the right: the first by us, the second when captured. The limit example is the Kubernetes child-process test described under Docker below. Add `-T` to `dmesg` for wall-clock times.) `CONSTRAINT_MEMCG` with `Memory cgroup out of memory` is a limit. A limit on a parent cgroup looks the same: when we capped the kind node's own container, the kernel said `CONSTRAINT_MEMCG` and the pod said `oom 0`, `oom_kill 2`. `CONSTRAINT_NONE`, `global_oom` and `Out of memory` is the node. In that second example the pod recorded `OOMKilled`, 137 and an empty `resources`, and it was killed 7 seconds after it started, with `held 13800 MiB` as its last log line. There was no `Evicted` event. `kubectl describe node` still read `MemoryPressure False`, but that condition's last heartbeat was 22:15:36 and the kill was at 22:18:25, so it shows only that the kubelet had reported no pressure, not that it checked during those 7 seconds. As the [eviction docs](https://kubernetes.io/docs/concepts/scheduling-eviction/node-pressure-eviction/) put it, "If the node experiences an out of memory (OOM) event prior to the kubelet being able to reclaim memory, the node depends on the oom_killer to respond." The only Kubernetes object we captured that said so was a `SystemOOM` event on the Node:
 
 ```
 default     3s          Warning   SystemOOM   node/aurora-lab-worker2         System OOM encountered, victim process: python, pid: 50766
@@ -235,9 +234,9 @@ Error from server (NotFound): pods "plain-delete" not found
 13s         Normal   Killing     pod/plain-delete   Stopping container app
 ```
 
-(Trimmed where marked.) The tell is the time: a delete or rollout that takes exactly the grace period for each pod. At kind's default log level, the kubelet log had no line about the stop. Three things did work:
+(Trimmed where marked.) The hint is the time: a delete or rollout that takes exactly the grace period for each pod. It is only a hint, because `prestop-long` also took 10 s and exited 0. At kind's default log level, the kubelet log had no line about the stop. Three things did work:
 
-The containerd log on the node, where a forced stop has a `Kill container` line that a clean stop does not:
+The containerd log on the node, where a forced stop has a `Kill container` line that a clean stop does not (journal prefix removed):
 
 ```
 time="2026-11-05T22:16:10.693943859Z" level=info msg="Stop container \"f71b93589fd641bab2654f938f34ebbb834f32bd8c2e376ddd2020c409dc4855\" with signal terminated"
@@ -280,7 +279,7 @@ docker inspect <container> --format '{{json .State}}'
 docker events --since 1h --filter container=<container> --format '{{.Action}} signal={{index .Actor.Attributes "signal"}} exitCode={{index .Actor.Attributes "exitCode"}}'
 ```
 
-Kernel OOM kill under `--memory 128m --memory-swap 128m`:
+Kernel OOM kill under `--memory 128m --memory-swap 128m` (events shown from after `start`, here and in the next case):
 
 ```
 {"Status":"exited","Running":false,"Paused":false,"Restarting":false,"OOMKilled":true,"Dead":false,"Pid":0,"ExitCode":137,"Error":"","StartedAt":"2026-11-05T22:17:42.897005963Z","FinishedAt":"2026-11-05T22:17:43.061098118Z"}
@@ -328,7 +327,7 @@ die signal= exitCode=143
 | `docker stop`, with `--init` | `false` | 143 | `kill signal=15` only |
 | Program ran `exit 137` | `false` | 137 | `die exitCode=137` only |
 | OOM kills a child, shell exits 0 | `true` | 0 | `oom`, then `die exitCode=0` |
-| OOM kills a child, shell passes on `$?` | `true` | 137 | Same kill, seen from the exit code |
+| OOM kills a child, shell passes on `$?` | `true` | 137 | Not captured |
 
 Row six is worth a look. `OOMKilled` is true on a container that exited 0:
 
@@ -382,8 +381,8 @@ Mutating commands below change a live workload. Roll out through your normal pat
 
 | Cause | Change | Risk | Rollback |
 |---|---|---|---|
-| OOM kill, either kind | Follow the [OOMKilled runbook](/runbooks/fix-oomkilled-kubernetes); a [leak](/runbooks/fix-memory-leak-oomkilled-kubernetes) or a [sidecar](/runbooks/fix-sidecar-container-oomkilled-kubernetes) has its own | A higher limit can mask a leak | Revert the limit |
-| Bad liveness probe | Fix or remove the probe ([liveness probe failed](/runbooks/fix-liveness-probe-failed-kubernetes)) | Without a probe, a hung process stays up | `kubectl rollout undo deploy/<name>` |
+| OOM kill, either kind | Follow the [OOMKilled runbook](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes); a [leak](https://www.aurorasre.ai/runbooks/fix-memory-leak-oomkilled-kubernetes) or a [sidecar](https://www.aurorasre.ai/runbooks/fix-sidecar-container-oomkilled-kubernetes) has its own | A higher limit can mask a leak | Revert the limit |
+| Bad liveness probe | Fix or remove the probe ([liveness probe failed](https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes)) | Without a probe, a hung process stays up | `kubectl rollout undo deploy/<name>` |
 | No SIGTERM handler | Add one that exits. This is the real fix for every `no-handler` case | Exiting early can drop requests in flight, so finish them first | Redeploy the old image |
 | Shell wrapper | `exec` the app as the last line of the script | Commands after `exec` never run | Revert the entrypoint |
 | Cannot change the image | Docker: `docker run --init`. Compose: `init: true`. Kubernetes: `shareProcessNamespace: true` gave a fast 143 in our test | Sharing the namespace exposes each container's `/proc` and files to the others in the pod, per the [docs](https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/), and some apps need PID 1 | Remove the field |
@@ -414,9 +413,9 @@ This query needs kube-state-metrics. We did not run it in the lab, which has no 
 
 ```
 (
-  kube_pod_container_status_last_terminated_exitcode == 137
-  unless on (namespace, pod, container)
-  kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
+kube_pod_container_status_last_terminated_exitcode == 137
+unless on (namespace, pod, container)
+kube_pod_container_status_last_terminated_reason{reason="OOMKilled"} == 1
 )
 and on (namespace, pod, container)
 increase(kube_pod_container_status_restarts_total[15m]) > 0
@@ -438,22 +437,22 @@ That fires on restarts with 137 that were not recorded as OOM. It will not see s
 
 We ran the scenario three times on fresh GitHub Actions clusters. The selftest passed each time. Every output block above is from the last run; the first two are kept in the run folder.
 
-- **OOM reason tally:** 80 of 80, 79 of 80 and 79 of 80 recorded `OOMKilled`, so 238 of 240, on a quiet runner. The kernel printed two lines per kill in five of six rounds; one round had 71 lines for 40 pods, so we would not count kills from `dmesg` alone.
+- **OOM reason tally:** 80 of 80, 79 of 80 and 79 of 80 recorded `OOMKilled`, so 238 of 240, on a quiet runner. The two `Error` pods were one each in round 1 of the second and third runs. The kernel printed two lines per kill in five of six rounds; one round had 71 lines for 40 pods, so we would not count kills from `dmesg` alone.
 - **We were wrong twice.** We expected a long `preStop` to force a 137 by itself. It did not: the app got SIGTERM at 10 s and exited 0, and we added `prestop-slow` to find the real boundary. And our second "node OOM" run was not one: `docker update --memory 0` does not clear a limit, so the node was still capped. The kernel line `CONSTRAINT_MEMCG` gave it away, and only the third run produced `global_oom`.
-- **The node OOM ran on a test runner**, with swap off and one pod taking 13,800 MiB. Node-pressure eviction was not reproduced in this batch; the run is on the [OOMKilled page](/runbooks/fix-oomkilled-kubernetes).
+- **The node OOM ran on a test runner**, with swap off and one pod taking 13,800 MiB. Node-pressure eviction was not reproduced in this batch; the run is on the [OOMKilled page](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes).
 - **The only shell we tested** is busybox ash. Do not assume `sh-single` behaves the same under another shell; test your image.
 
 The Aurora, HolmesGPT and K8sGPT investigations have not been run on this scenario, so we have no result to report for any of them. The obvious trap is the exit code: the scripted alert says 137, the worker has a memory limit, and the right answer has nothing to do with memory.
 
 ## How Aurora handles this
 
-Aurora receives the alert and investigates with read-only kubectl under its default `observability_only` command policy, choosing the commands itself. For a 137 it would need the same evidence as this page, and `reason`, events and pod specs are all reachable that way. The node-level checks here (`memory.events`, the kernel log, the containerd log) need node access, and we have not tested how Aurora does on them. It records every tool call and its output, cites them in the report and lists suggested fixes separately; mutating commands are blocked by default, so it proposes the change and does not apply it.
+Aurora receives the alert and investigates with read-only kubectl under its default `observability_only` command policy, choosing the commands itself. For a 137 it would need the same evidence as this page, and `reason`, events and pod specs are all reachable that way. The node-level checks here (`memory.events`, the kernel log, the containerd log) need node access, and we have not tested how Aurora does on them. It records every tool call and its output, cites them in the report and lists suggested fixes separately; mutating commands are blocked by default, so it suggests the change and can open a remediation PR for human approval, with no auto-merge.
 
 - **Start free:** [aurora-ai.net](https://aurora-ai.net/) (hosted, no infrastructure to run)
 - **GitHub:** [github.com/Arvo-AI/aurora](https://github.com/Arvo-AI/aurora)
 - **Book a demo:** [cal.com/arvo-ai/demo](https://cal.com/arvo-ai/demo)
 
-Related: [OOMKilled](/runbooks/fix-oomkilled-kubernetes), [liveness probe failed](/runbooks/fix-liveness-probe-failed-kubernetes), [CrashLoopBackOff by exit code](/blog/fix-crashloopbackoff-kubernetes), [memory leak](/runbooks/fix-memory-leak-oomkilled-kubernetes), [sidecar OOMKilled](/runbooks/fix-sidecar-container-oomkilled-kubernetes), [paste your kubectl output into the diagnoser](/diagnose), and the [root cause analysis guide for SREs](/blog/root-cause-analysis-complete-guide-sres).
+Related: [OOMKilled](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes), [liveness probe failed](https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes), [CrashLoopBackOff by exit code](https://www.aurorasre.ai/blog/fix-crashloopbackoff-kubernetes), [memory leak](https://www.aurorasre.ai/runbooks/fix-memory-leak-oomkilled-kubernetes), [sidecar OOMKilled](https://www.aurorasre.ai/runbooks/fix-sidecar-container-oomkilled-kubernetes), [paste your kubectl output into the diagnoser](https://www.aurorasre.ai/diagnose), and the [root cause analysis guide for SREs](https://www.aurorasre.ai/blog/root-cause-analysis-complete-guide-sres).
 
 ## Sources and verification
 
@@ -464,3 +463,36 @@ Related: [OOMKilled](/runbooks/fix-oomkilled-kubernetes), [liveness probe failed
 - Docker: [docker stop](https://docs.docker.com/reference/cli/docker/container/stop/), [docker run](https://docs.docker.com/reference/cli/docker/container/run/) (`--init`, PID 1 signals). [containerd issue #12260](https://github.com/containerd/containerd/issues/12260). [kube-state-metrics pod metrics](https://github.com/kubernetes/kube-state-metrics/blob/main/docs/metrics/workload/pod-metrics.md).
 - Checked 2026-11-05.
 
+## Questions people ask
+
+**What does exit code 137 mean?**
+
+The process was killed by SIGKILL, signal 9: shells and container runtimes report a signal death as 128 plus the signal number, so 128 + 9 = 137. The number does not say who sent the signal. In Kubernetes, read lastState.terminated.reason; in Docker, read State.OOMKilled in docker inspect.
+
+**Is exit code 137 always an out of memory error?**
+
+No. We produced 137 with no memory pressure from a failed liveness probe, a kubectl delete of a process that ignored SIGTERM, docker stop, docker kill, a kill -9 from the node, and a program that simply ran exit 137. A memory cause normally shows reason OOMKilled in Kubernetes or OOMKilled true in Docker.
+
+**What does exit code 137 with reason Error mean in Kubernetes?**
+
+The container was ended by something that the runtime did not record as an OOM kill. Check for a Killing event with failed liveness probe, or a stop that outlasted terminationGracePeriodSeconds. If there is no such event, read the pod's memory.events on the node: in our runs 2 of 240 forced OOM kills were recorded as Error, so oom_kill above 0 on such a pod points to memory. We did not read the counter on those two pods.
+
+**Why does my pod exit 137 on kubectl delete or during a rollout?**
+
+It did not stop within terminationGracePeriodSeconds, 30 seconds by default, so it got SIGKILL. The reasons we reproduced are a process with no SIGTERM handler running as PID 1, which ignores the signal, a shell wrapper that does not forward it, or a shutdown that takes longer than the grace period. The stop takes exactly the grace period, and containerd logs Kill container on the node.
+
+**What is the difference between exit code 137 and 143?**
+
+137 is SIGKILL (128 + 9), which a process cannot catch. 143 is SIGTERM (128 + 15), the polite stop signal, when the process dies on its default action. In our tests the same Python process exited 137 after 10 seconds as PID 1 with no handler, and 143 in under a second under docker run --init.
+
+**How do I fix docker exit code 137?**
+
+Run docker inspect <container> --format '{{json .State}}'. If OOMKilled is true, raise --memory or cut usage. If it is false, docker events shows whether docker kill or docker stop sent the signal; make the process handle SIGTERM, use exec in shell entrypoints, or run with --init. Note that OOMKilled can be true with exit code 0 when only a child process was killed.
+
+**Why did npm install or a docker build fail with exit code 137?**
+
+137 means the step got SIGKILL, and in a build that is a reason to suspect memory first. The legacy Docker builder reports an OOM kill as returned a non-zero code: 137. BuildKit reported the same step differently in our test: ResourceExhausted with cannot allocate memory. Confirm with the kernel log on the machine doing the build, then give the build more memory or lower its parallelism.
+
+
+---
+This file mirrors https://www.aurorasre.ai/runbooks/fix-exit-code-137-kubernetes; edits land there first. Benchmark of three agents on this and 18 other faults: https://www.aurorasre.ai/benchmark

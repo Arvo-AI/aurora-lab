@@ -2,7 +2,7 @@
 
 *nginx 502 Bad Gateway means the upstream sent no valid response. We reproduced 8 causes in Kubernetes; the error.log line tells you which one you hit.*
 
-Runbook for lab scenario `20-nginx-502-upstream-closed-connection`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-502-bad-gateway-nginx-kubernetes. Written from the lab runs in this repository; updated 2026-10-29.
+Runbook for lab scenario `20-nginx-502-upstream-closed-connection`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-502-bad-gateway-nginx-kubernetes. Written from the lab runs in this repository; updated 2026-12-02.
 
 ## Reproduce it
 
@@ -48,7 +48,7 @@ When the message reads `502 Bad Gateway` above `nginx` in small text, nginx gene
 | 503 Service Unavailable | Usually the upstream itself, passed through by nginx; nginx's own [`limit_req`](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html#limit_req_status) rejections also default to 503 | Nothing in error.log for a passed-through 503; only the access log line |
 | 504 Gateway Timeout | nginx: no answer within `proxy_connect_timeout`, `proxy_send_timeout` or `proxy_read_timeout` | `upstream timed out (110: ...)`; the text in brackets depends on the C library, see the [504 runbook](https://www.aurorasre.ai/runbooks/fix-504-gateway-timeout-nginx-kubernetes) |
 
-The 503 row is from our own lab: in scenarios 09 and 13 the api answered 503 itself when redis was unreachable, and the frontend's access log shows 503s with no error.log line next to them. A 5xx in the access log with no matching error.log line was produced by the upstream, not by nginx.
+The 503 row is from our own lab: in scenarios 09 and 13 the api answered 503 itself when redis was unreachable, and the frontend's access log shows 503s with no error.log line next to them. A 5xx in the access log with no matching error.log line was produced by the upstream, not by nginx. Behind the ingress-nginx controller, a Service with no ready endpoints is a 503, not a 502: see [503 Service Temporarily Unavailable](https://www.aurorasre.ai/runbooks/fix-503-service-temporarily-unavailable-nginx-kubernetes).
 
 ## How do you find the nginx error log for a 502 in Kubernetes?
 
@@ -117,7 +117,7 @@ The connection worked; the upstream hung up before sending a status line. The fi
 2026/10/29 19:40:38 [error] 25#25: *24 recv() failed (104: Connection reset by peer) while reading response header from upstream, client: 127.0.0.1, server: , request: "GET /plain-to-tls/ HTTP/1.1", upstream: "http://10.96.141.151:8084/", host: "localhost"
 ```
 
-The first is a backend that aborts the connection (a TCP RST instead of a normal close). The second surprised us: `proxy_pass http://` to a port that speaks TLS logs a reset, with no mention of TLS. The TLS server rejected the plain-text request and reset the connection. If the Service port is named `https` or the app listens on 8443, check the scheme before blaming the app.
+The first is a backend that aborts the connection (a TCP RST instead of a normal close). The second surprised us: `proxy_pass http://` to a port that speaks TLS logs a reset, with no mention of TLS. The TLS server rejected the plain-text request and reset the connection. If the Service port is named `https` or the app listens on 8443, check the scheme before blaming the app. For what a reset is on the wire and how to capture one, see [connection reset by peer](https://www.aurorasre.ai/runbooks/fix-connection-reset-by-peer-kubernetes).
 
 ### upstream sent too big header
 

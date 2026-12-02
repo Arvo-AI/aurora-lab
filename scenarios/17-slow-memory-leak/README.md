@@ -2,7 +2,7 @@
 
 *OOMKilled on a steady interval with clean logs and no spec change is a leak. Tell it from a small limit by cycle length and growth, then fix the code.*
 
-Runbook for lab scenario `17-slow-memory-leak`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-memory-leak-oomkilled-kubernetes. Written from the lab runs in this repository; updated 2026-10-19.
+Runbook for lab scenario `17-slow-memory-leak`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-memory-leak-oomkilled-kubernetes. Written from the lab runs in this repository; updated 2026-12-02.
 
 ## Reproduce it
 
@@ -17,7 +17,7 @@ Then investigate with any tool you like; `scenario.yaml` holds the ground truth 
 | Verified on | Kubernetes server v1.37.0, kind v0.33.0, python:3.12-alpine, 2026-10-02 |
 | Lab folder | [scenarios/17-slow-memory-leak](https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/17-slow-memory-leak), runs in [runs/v1-run1/17-slow-memory-leak](https://github.com/Arvo-AI/aurora-lab/tree/main/runs/v1-run1/17-slow-memory-leak) |
 
-**A container that is OOMKilled on a steady interval, with clean logs and no change to its spec or limit, is leaking: every cycle it starts small, grows at a constant rate, reaches `resources.limits.memory`, is killed with `Reason: OOMKilled` and `Exit Code: 137`, restarts and begins again.** Two numbers separate it from a limit that is too small: in `kubectl describe pod`, the gap between the last container's `Started` and `Finished` is minutes, not seconds, and the same every cycle (2m20s, 2m21s and 2m20s across the three cycles captured in the lab); and `kubectl top pod --containers` rises between samples. The fix is in the code that keeps memory it should release. Raising the limit changes only how long each cycle lasts.
+**A container that is OOMKilled on a steady interval, with clean logs and no change to its spec or limit, is leaking: every cycle it starts small, grows at a constant rate, reaches `resources.limits.memory`, is killed with `Reason: OOMKilled` and `Exit Code: 137`, restarts and begins again.** Two numbers separate it from a limit that is too small: in `kubectl describe pod`, the gap between the last container's `Started` and `Finished` is minutes, not seconds, and the same every cycle (2m20s, 2m21s and 2m20s across the three cycles captured in the lab); and `kubectl top pod --containers` rises between samples. The fix is in the code that keeps memory it should release. Raising the limit changes only how long each cycle lasts. 137 alone does not prove OOM: [exit code 137](https://www.aurorasre.ai/runbooks/fix-exit-code-137-kubernetes).
 
 ## At a glance
 
@@ -242,7 +242,7 @@ Aurora receives the alert and investigates with read-only `kubectl` behind a com
 - **Book a demo:** [cal.com/arvo-ai/demo](https://cal.com/arvo-ai/demo)
 - **See it on an incident:** [Aurora root cause analysis](https://www.aurorasre.ai/rca)
 
-Related: [OOMKilled after a config change](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes), [ConfigMap change not applied to all pods](https://www.aurorasre.ai/runbooks/fix-configmap-change-not-applied-to-all-pods-kubernetes), [liveness probe failures](https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes), [how to fix CrashLoopBackOff](https://www.aurorasre.ai/blog/fix-crashloopbackoff-kubernetes), and [root cause analysis for SREs](https://www.aurorasre.ai/blog/root-cause-analysis-complete-guide-sres), and [a sidecar container OOMKilled while the app is healthy](https://www.aurorasre.ai/runbooks/fix-sidecar-container-oomkilled-kubernetes).
+Related: [a Java pod OOMKilled below its limit](https://www.aurorasre.ai/blog/java-pod-oomkilled-below-memory-limit), [HeapDumpOnOutOfMemoryError writing no file](https://www.aurorasre.ai/blog/heapdumponoutofmemoryerror-kubernetes-no-file), [seeing what used the memory](https://www.aurorasre.ai/blog/lastwords-oomkilled-evidence-kubernetes), [OOMKilled after a config change](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes), [ConfigMap change not applied to all pods](https://www.aurorasre.ai/runbooks/fix-configmap-change-not-applied-to-all-pods-kubernetes), [liveness probe failures](https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes), [how to fix CrashLoopBackOff](https://www.aurorasre.ai/blog/fix-crashloopbackoff-kubernetes), and [root cause analysis for SREs](https://www.aurorasre.ai/blog/root-cause-analysis-complete-guide-sres), and [a sidecar container OOMKilled while the app is healthy](https://www.aurorasre.ai/runbooks/fix-sidecar-container-oomkilled-kubernetes).
 
 ## Sources and verification
 

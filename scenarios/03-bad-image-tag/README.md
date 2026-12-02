@@ -2,7 +2,7 @@
 
 *ImagePullBackOff: the kubelet could not pull the image and retries up to 5 minutes apart. The exact event for 10 causes, captured on Kubernetes 1.37.*
 
-Runbook for lab scenario `03-bad-image-tag`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-imagepullbackoff-kubernetes. Written from the lab runs in this repository; updated 2026-10-29.
+Runbook for lab scenario `03-bad-image-tag`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-imagepullbackoff-kubernetes. Written from the lab runs in this repository; updated 2026-12-02.
 
 ## Reproduce it
 
@@ -68,7 +68,7 @@ Do not count attempts from the events. At 16:11:55, after 8 pulls, `describe pod
 
 ## ErrImagePull vs ImagePullBackOff, and the look-alikes
 
-They are the same failure at two moments. Every failed attempt emits `Error: ErrImagePull` and the status column shows `ErrImagePull` for a moment; between attempts the kubelet emits `Back-off pulling image` with `Error: ImagePullBackOff`, and that is the status you see most of the time. The real reason is never in either word; it is in the `Failed to pull image` line between them.
+They are the same failure at two moments. Every failed attempt emits `Error: ErrImagePull` and the status column shows `ErrImagePull` for a moment; between attempts the kubelet emits `Back-off pulling image` with `Error: ImagePullBackOff`, and that is the status you see most of the time. The real reason is never in either word; it is in the `Failed to pull image` line between them. A registry that hangs fails with `code = DeadlineExceeded`: [what that means](https://www.aurorasre.ai/runbooks/fix-context-deadline-exceeded-kubernetes).
 
 The pods in our test namespace, 19 seconds after creation:
 

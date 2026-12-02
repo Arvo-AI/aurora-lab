@@ -2,7 +2,7 @@
 
 *Liveness probe failed with connection refused while the app serves traffic: the probe points at a port nothing listens on. Confirm, fix the port, verify.*
 
-Runbook for lab scenario `06-liveness-wrong-port`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes. Written from the lab runs in this repository; updated 2026-10-15.
+Runbook for lab scenario `06-liveness-wrong-port`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-liveness-probe-failed-kubernetes. Written from the lab runs in this repository; updated 2026-12-02.
 
 ## Reproduce it
 
@@ -26,7 +26,7 @@ Then investigate with any tool you like; `scenario.yaml` holds the ground truth 
 | `Liveness probe failed: ... connect: connection refused` on a port different from the container port, readiness passing | Probe port, path or scheme does not match what the app exposes | `kubectl get deploy <name> -o yaml`: compare `livenessProbe.httpGet.port` with `containerPort` and the app's own log line | Set the probe to the port the app listens on |
 | `Liveness probe failed` with an HTTP 5xx, app logs show errors | The app really is unhealthy | `kubectl logs <pod> --previous` shows the failure | Fix the app, not the probe |
 | Probe failures only in the first seconds after start, then clean | `initialDelaySeconds` or `failureThreshold` too tight for the app's startup | Compare `Started` and the first `Unhealthy` event age in `kubectl describe pod` | Raise the delay or add a startup probe |
-| `Liveness probe failed: ... context deadline exceeded`, `kubectl top` shows the container at its CPU request | The app cannot answer within `timeoutSeconds` under load | `kubectl top pods`, `kubectl describe node` | Raise `timeoutSeconds` or the CPU request |
+| `Liveness probe failed: ... context deadline exceeded`, `kubectl top` shows the container at its CPU request | The app cannot answer within `timeoutSeconds` under load | `kubectl top pods`, `kubectl describe node` | See [context deadline exceeded](https://www.aurorasre.ai/runbooks/fix-context-deadline-exceeded-kubernetes) before raising `timeoutSeconds` |
 
 ## How do you confirm the liveness probe is the thing restarting the container?
 
@@ -79,7 +79,7 @@ The same describe output shows the container state (run r1, step 10):
     Readiness:  http-get http://:8080/healthz delay=0s timeout=1s period=5s successThreshold=1 failureThreshold=3
 ```
 
-Exit code 137 is a SIGKILL. With `Reason: Error` rather than `OOMKilled`, and the `Killing` event above, the signal came from the kubelet's probe handling, not from the kernel's memory killer. The two probe lines sit next to each other: liveness on 8081, readiness on 8080. The probe decision comes about 45 seconds after start: 15 seconds of initial delay, then three failed probes 10 seconds apart. The container is gone about 70 seconds after start (Started 16:31:49, Finished 16:32:59 in the output above); the difference is the 30 second `terminationGracePeriodSeconds` between the kubelet's SIGTERM and its SIGKILL. A container that ignores SIGTERM exits 137 after the grace period, which looks like an OOM kill; [here is how to tell them apart](https://www.aurorasre.ai/runbooks/fix-oomkilled-kubernetes).
+Exit code 137 is a SIGKILL. With `Reason: Error` rather than `OOMKilled`, and the `Killing` event above, the signal came from the kubelet's probe handling, not from the kernel's memory killer. The two probe lines sit next to each other: liveness on 8081, readiness on 8080. The probe decision comes about 45 seconds after start: 15 seconds of initial delay, then three failed probes 10 seconds apart. The container is gone about 70 seconds after start (Started 16:31:49, Finished 16:32:59 in the output above); the difference is the 30 second `terminationGracePeriodSeconds` between the kubelet's SIGTERM and its SIGKILL. A container that ignores SIGTERM exits 137 after the grace period, which looks like an OOM kill; [here is how to tell them apart](https://www.aurorasre.ai/runbooks/fix-exit-code-137-kubernetes). A probe kill drops in-flight requests the same way a rollout does: [connection reset by peer](https://www.aurorasre.ai/runbooks/fix-connection-reset-by-peer-kubernetes).
 
 The Kubernetes [pod lifecycle](https://kubernetes.io/docs/concepts/workloads/pods/pod-lifecycle/#container-probes) page states the rule: "If a container fails its liveness probe more times than the configured tolerance, the kubelet restarts that container."
 

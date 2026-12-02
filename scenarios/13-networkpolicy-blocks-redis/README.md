@@ -2,7 +2,7 @@
 
 *Requests time out while every pod is Running: a NetworkPolicy lets only other pods reach the dependency. Read the error, find the policy, fix it.*
 
-Runbook for lab scenario `13-networkpolicy-blocks-redis`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-networkpolicy-blocking-traffic-kubernetes. Written from the lab runs in this repository; updated 2026-10-16.
+Runbook for lab scenario `13-networkpolicy-blocks-redis`. Canonical version, with its byline, kept current: https://www.aurorasre.ai/runbooks/fix-networkpolicy-blocking-traffic-kubernetes. Written from the lab runs in this repository; updated 2026-12-02.
 
 ## Reproduce it
 
@@ -17,7 +17,7 @@ Then investigate with any tool you like; `scenario.yaml` holds the ground truth 
 | Verified on | Kubernetes server v1.37.0 (kind v0.33.0, kubectl v1.35.3, containerd 2.3.4), redis 7.4.11, nginx 1.27.5, 2 October 2026 |
 | Lab folder | [scenarios/13-networkpolicy-blocks-redis](https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/13-networkpolicy-blocks-redis), runs in [runs/v1-run1/13-networkpolicy-blocks-redis](https://github.com/Arvo-AI/aurora-lab/tree/main/runs/v1-run1/13-networkpolicy-blocks-redis) |
 
-**A connection that times out, while the same dependency is Running, Ready and has endpoints, is being dropped, not refused.** Inside a cluster the usual reason is a NetworkPolicy that selects the dependency's pods and lists the wrong clients in its `from` rule. Confirm with `kubectl get networkpolicies -n <namespace>` and `kubectl describe networkpolicy <name>`: if the client pod's labels do not match any `from` selector, every packet it sends is dropped and the client waits out its own timeout. The fix is to add the client's label to the policy, or remove the policy.
+**A connection that times out, while the same dependency is Running, Ready and has endpoints, is being dropped, not refused.** Inside a cluster the usual reason is a NetworkPolicy that selects the dependency's pods and lists the wrong clients in its `from` rule. Confirm with `kubectl get networkpolicies -n <namespace>` and `kubectl describe networkpolicy <name>`: if the client pod's labels do not match any `from` selector, every packet it sends is dropped and the client waits out its own timeout. The fix is to add the client's label to the policy, or remove the policy. A NetworkPolicy can also cut the API server off from a webhook, which shows up as [context deadline exceeded](https://www.aurorasre.ai/runbooks/fix-context-deadline-exceeded-kubernetes).
 
 ## At a glance
 
