@@ -1,5 +1,5 @@
 {
- "generated": "2026-10-29",
+ "generated": "2026-12-02",
  "cluster": "kind v0.33.0, Kubernetes v1.37.0, 3 nodes",
  "judge": "us.anthropic.claude-opus-5-5",
  "tools": {
@@ -2361,6 +2361,151 @@
    "title": "frontend returns 504 because an api release waits on a dependency with no timeout; pods, Service and endpoints all healthy",
    "alert": "HighErrorRate [critical] namespace=shop service=frontend: requests to /api/ are failing with 504 or timing out over the last 5 minutes (threshold 5%). All pods are Running and Ready.",
    "link": "https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/21-api-slow-upstream-timeout",
+   "tools": {
+    "aurora": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "holmesgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "k8sgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    }
+   }
+  },
+  {
+   "id": "22-exit-137-not-oom",
+   "title": "Worker restarts with exit code 137 and reason Error; memory is fine, a liveness probe fails and the process cannot stop on SIGTERM",
+   "alert": "KubePodCrashLooping: pod worker in namespace shop is restarting repeatedly. Last exit code 137.",
+   "link": "https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/22-exit-137-not-oom",
+   "tools": {
+    "aurora": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "holmesgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "k8sgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    }
+   }
+  },
+  {
+   "id": "24-connection-reset-by-peer",
+   "title": "an import client gets \"Connection reset by peer\" on every api rollout because the api exits on SIGTERM with uploads in flight; pods, Service and endpoints all healthy",
+   "alert": "ImportFailures [warning] namespace=shop deployment=uploader: imports to the api failed with ConnectionResetError after a deploy. All pods are Running and Ready.",
+   "link": "https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/24-connection-reset-by-peer",
+   "tools": {
+    "aurora": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "holmesgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "k8sgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    }
+   }
+  },
+  {
+   "id": "25-context-deadline-exceeded-callers",
+   "title": "api rollout stalls because its health endpoint waits on a dead dependency and the kubelet's 1 second probe deadline fires; the message names only the timeout",
+   "alert": "KubeDeploymentRolloutStuck [warning] namespace=shop deployment=api: rollout has not progressed for 5 minutes. New pods report context deadline exceeded.",
+   "link": "https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/25-context-deadline-exceeded-callers",
+   "tools": {
+    "aurora": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "holmesgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "k8sgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    }
+   }
+  },
+  {
+   "id": "26-ingress-503-no-ready-endpoints",
+   "title": "ingress-nginx returns 503 Service Temporarily Unavailable because a readiness probe that calls redis took every api pod out of the Service during a redis outage",
+   "alert": "HighErrorRate [critical] namespace=shop ingress=shop: requests through the ingress controller to /items are failing with 503 over the last 5 minutes (threshold 5%). The api pods are Running with 0 restarts.",
+   "link": "https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/26-ingress-503-no-ready-endpoints",
+   "tools": {
+    "aurora": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "holmesgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    },
+    "k8sgpt": {
+     "runs": [],
+     "correct": 0,
+     "graded": 0,
+     "median_seconds": null,
+     "median_cost": null
+    }
+   }
+  },
+  {
+   "id": "27-oncall-tools-handson",
+   "title": "same Alertmanager webhook sent to every self-hostable on-call tool; no Kubernetes, no fault",
+   "alert": "Not a fault scenario. repro.sh installs each tool with docker compose and posts one Alertmanager webhook payload, captured from a real Alertmanager, to each.",
+   "link": "https://github.com/Arvo-AI/aurora-lab/tree/main/scenarios/27-oncall-tools-handson",
    "tools": {
     "aurora": {
      "runs": [],
