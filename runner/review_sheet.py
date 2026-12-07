@@ -84,7 +84,16 @@ def apply(run_dir):
         verdict, notes = m.group(1), (m.group(2) or "").strip()
         if verdict not in VERDICTS:
             sys.exit(f"bad verdict {verdict!r} in {head}")
-        gf = run_dir / rel / f"{tool}.grade.json"
+        if tool not in {"holmes", "k8sgpt"}:
+            sys.exit(f"unknown tool {tool!r} in {head}")
+        rel_path = Path(rel)
+        if rel_path.anchor or ".." in rel_path.parts:
+            sys.exit(f"bad path {rel!r} in {head}")
+        gf = run_dir / rel_path / f"{tool}.grade.json"
+        try:
+            gf.resolve().relative_to(run_dir.resolve())
+        except ValueError:
+            sys.exit(f"path outside run directory {rel!r} in {head}")
         g = json.loads(gf.read_text())
         g["human_verdict"], g["human_notes"] = verdict, notes
         gf.write_text(json.dumps(g, indent=2, ensure_ascii=False) + "\n")
